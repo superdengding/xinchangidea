@@ -1,0 +1,2208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>古原争锋 - 网页 RTS</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f6efe1;
+      --muted: #cdbf9c;
+      --panel: rgba(34, 29, 24, 0.88);
+      --panel-strong: rgba(24, 21, 18, 0.94);
+      --line: rgba(255,255,255,0.14);
+      --accent: #e7b85a;
+      --good: #80c97a;
+      --bad: #e06a5f;
+      --cool: #72b7c9;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #17150f;
+      font-family: Inter, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+    }
+
+    #game {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      background: #23351f;
+      cursor: crosshair;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .resources {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-width: min(760px, calc(100vw - 24px));
+      padding: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.28);
+    }
+
+    .resource {
+      min-width: 86px;
+      height: 34px;
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      align-items: center;
+      gap: 6px;
+      padding: 0 9px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.06);
+      border-radius: 6px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .resource .icon {
+      width: 20px;
+      height: 20px;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+    }
+
+    .resource small {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .statusbox {
+      min-width: 244px;
+      max-width: 32vw;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.28);
+    }
+
+    .statusbox h1 {
+      margin: 0 0 4px;
+      font-size: 16px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .statusbox p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .minimap {
+      position: absolute;
+      right: 12px;
+      bottom: 130px;
+      width: 164px;
+      height: 110px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(18, 17, 14, 0.88);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.3);
+    }
+
+    #mini {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .panel {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      min-height: 102px;
+      display: grid;
+      grid-template-columns: minmax(190px, 260px) 1fr minmax(160px, 230px);
+      gap: 10px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      background: var(--panel-strong);
+      backdrop-filter: blur(12px);
+      border-radius: 8px;
+      box-shadow: 0 -12px 30px rgba(0,0,0,0.34);
+      pointer-events: auto;
+    }
+
+    .selected {
+      display: grid;
+      grid-template-columns: 56px 1fr;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .portrait {
+      width: 56px;
+      height: 56px;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 6px;
+      background: linear-gradient(145deg, rgba(255,255,255,0.12), rgba(0,0,0,0.16));
+      display: grid;
+      place-items: center;
+      font-size: 28px;
+    }
+
+    .selected h2 {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .selected p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .bar {
+      height: 9px;
+      margin-top: 7px;
+      overflow: hidden;
+      background: rgba(0,0,0,0.34);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px;
+    }
+
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #76bc68, #d5b95c);
+    }
+
+    .commands {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+      gap: 7px;
+      align-content: start;
+    }
+
+    .cmd {
+      min-height: 40px;
+      display: grid;
+      grid-template-columns: 26px 1fr;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.07);
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    }
+
+    .cmd:hover {
+      transform: translateY(-1px);
+      border-color: rgba(231,184,90,0.55);
+      background: rgba(231,184,90,0.14);
+    }
+
+    .cmd:active { transform: translateY(0); }
+
+    .cmd:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .cmd .glyph {
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      border-radius: 5px;
+      background: rgba(0,0,0,0.18);
+      font-size: 15px;
+    }
+
+    .cmd b {
+      display: block;
+      font-size: 12px;
+      line-height: 1.12;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cmd span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .help {
+      border-left: 1px solid rgba(255,255,255,0.12);
+      padding-left: 10px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .help b {
+      color: var(--ink);
+      display: block;
+      margin-bottom: 4px;
+      font-size: 12px;
+    }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      top: 70px;
+      transform: translateX(-50%);
+      max-width: min(560px, calc(100vw - 28px));
+      padding: 10px 14px;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px;
+      background: rgba(18,17,14,0.9);
+      color: var(--ink);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+      opacity: 0;
+      transition: opacity 180ms ease, transform 180ms ease;
+      pointer-events: none;
+      text-align: center;
+      font-size: 13px;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 6px);
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background:
+        linear-gradient(180deg, rgba(10,10,8,0.18), rgba(10,10,8,0.72)),
+        radial-gradient(circle at 20% 20%, rgba(231,184,90,0.20), transparent 32%),
+        #192413;
+      z-index: 10;
+    }
+
+    .modal {
+      width: min(680px, 100%);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 8px;
+      background: rgba(26,23,18,0.92);
+      box-shadow: 0 24px 70px rgba(0,0,0,0.46);
+      padding: 26px;
+      text-align: left;
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 7vw, 54px);
+      line-height: 0.95;
+      letter-spacing: 0;
+    }
+
+    .modal p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    .modal .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .primary {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 6px;
+      background: linear-gradient(180deg, #d69d3a, #9c6225);
+      color: #fff8e6;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .secondary {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 6px;
+      background: rgba(255,255,255,0.08);
+      color: var(--ink);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hidden { display: none; }
+
+    @media (max-width: 860px) {
+      .topbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .statusbox {
+        max-width: none;
+        min-width: 0;
+      }
+
+      .panel {
+        grid-template-columns: 1fr;
+        max-height: 46vh;
+        overflow: auto;
+      }
+
+      .help {
+        border-left: 0;
+        border-top: 1px solid rgba(255,255,255,0.12);
+        padding: 8px 0 0;
+      }
+
+      .minimap {
+        width: 132px;
+        height: 90px;
+        bottom: calc(46vh + 24px);
+      }
+
+      .resources {
+        max-width: 100%;
+      }
+
+      .resource {
+        min-width: 74px;
+        height: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" aria-label="古原争锋游戏画布"></canvas>
+
+  <div class="hud">
+    <div class="topbar">
+      <div class="resources" id="resources"></div>
+      <div class="statusbox">
+        <h1 id="ageTitle">古原争锋</h1>
+        <p id="mission">采集资源、建造营地、训练士兵，摧毁东北方敌军的主帐。</p>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="minimap"><canvas id="mini"></canvas></div>
+    <div class="panel">
+      <div class="selected">
+        <div class="portrait" id="portrait">◇</div>
+        <div>
+          <h2 id="selName">未选择</h2>
+          <p id="selText">左键框选单位，右键移动、采集或攻击。</p>
+          <div class="bar"><i id="selHp"></i></div>
+        </div>
+      </div>
+      <div class="commands" id="commands"></div>
+      <div class="help">
+        <b>操作</b>
+        左键点击或拖拽选择。右键地面移动，右键资源采集，右键敌人攻击。W/A/S/D 或方向键移动视野，滚轮缩放。村民可建造房屋、兵营和箭塔。
+      </div>
+    </div>
+  </div>
+
+  <div class="screen" id="startScreen">
+    <div class="modal">
+      <h2>古原争锋</h2>
+      <p>一个独立原创的浏览器即时战略小游戏。你从几名村民和一座主帐开始，采木、采食物、开矿、扩人口，抵挡敌人的小队突袭，然后反攻东北方营地。</p>
+      <p>建议开局：村民采果树和伐木，补房屋，造兵营训练持矛兵。第一个敌军小队会很快抵达。</p>
+      <div class="actions">
+        <button class="primary" id="startBtn">开始游戏</button>
+        <button class="secondary" id="quickBtn">快速上手</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const mini = document.getElementById("mini");
+      const mctx = mini.getContext("2d");
+      const resourcesEl = document.getElementById("resources");
+      const commandsEl = document.getElementById("commands");
+      const toastEl = document.getElementById("toast");
+      const selNameEl = document.getElementById("selName");
+      const selTextEl = document.getElementById("selText");
+      const selHpEl = document.getElementById("selHp");
+      const portraitEl = document.getElementById("portrait");
+      const missionEl = document.getElementById("mission");
+      const startScreen = document.getElementById("startScreen");
+      const startBtn = document.getElementById("startBtn");
+      const quickBtn = document.getElementById("quickBtn");
+
+      const WORLD = { w: 2600, h: 1700 };
+      const TILE = 80;
+      const TEAM_PLAYER = "player";
+      const TEAM_ENEMY = "enemy";
+      const TEAM_NEUTRAL = "neutral";
+
+      const COSTS = {
+        villager: { food: 50 },
+        spearman: { food: 40, wood: 25 },
+        archer: { food: 35, wood: 45, gold: 15 },
+        house: { wood: 35 },
+        barracks: { wood: 150 },
+        tower: { wood: 90, stone: 60 }
+      };
+
+      const BUILDINGS = {
+        townCenter: { name: "主帐", maxHp: 900, size: 84, pop: 5, color: "#b58a4b" },
+        house: { name: "房屋", maxHp: 220, size: 50, pop: 5, color: "#9b6f40" },
+        barracks: { name: "兵营", maxHp: 540, size: 74, pop: 0, color: "#7c6350" },
+        tower: { name: "箭塔", maxHp: 360, size: 56, pop: 0, color: "#77736a", range: 210, damage: 16, cooldown: 1.0 }
+      };
+
+      const UNITS = {
+        villager: {
+          name: "村民",
+          glyph: "人",
+          maxHp: 58,
+          speed: 84,
+          radius: 13,
+          damage: 5,
+          range: 18,
+          cooldown: 0.9,
+          line: "可采集资源并建造基础建筑。"
+        },
+        spearman: {
+          name: "持矛兵",
+          glyph: "矛",
+          maxHp: 92,
+          speed: 72,
+          radius: 15,
+          damage: 14,
+          range: 26,
+          cooldown: 0.85,
+          line: "廉价近战士兵，适合成队推进。"
+        },
+        archer: {
+          name: "弓手",
+          glyph: "弓",
+          maxHp: 62,
+          speed: 76,
+          radius: 14,
+          damage: 10,
+          range: 170,
+          cooldown: 1.2,
+          line: "远程单位，需要木材和少量黄金。"
+        },
+        raider: {
+          name: "敌方斥候",
+          glyph: "斧",
+          maxHp: 82,
+          speed: 78,
+          radius: 15,
+          damage: 11,
+          range: 22,
+          cooldown: 0.88,
+          line: "敌方突袭单位。"
+        },
+        brute: {
+          name: "敌方勇士",
+          glyph: "刃",
+          maxHp: 125,
+          speed: 66,
+          radius: 16,
+          damage: 17,
+          range: 24,
+          cooldown: 0.96,
+          line: "敌方重装近战单位。"
+        }
+      };
+
+      const RESOURCE_INFO = {
+        food: { label: "食物", icon: "●", color: "#d75f4a" },
+        wood: { label: "木材", icon: "♣", color: "#78ad5a" },
+        gold: { label: "黄金", icon: "◆", color: "#ddb94d" },
+        stone: { label: "石料", icon: "■", color: "#9fa3a4" }
+      };
+
+      const state = {
+        running: false,
+        ended: false,
+        time: 0,
+        last: 0,
+        nextId: 1,
+        units: [],
+        buildings: [],
+        resources: [],
+        projectiles: [],
+        floating: [],
+        selected: [],
+        pendingBuild: null,
+        messageTimer: 0,
+        camera: { x: 360, y: 260, z: 1 },
+        mouse: { x: 0, y: 0, down: false, sx: 0, sy: 0, drag: false },
+        keys: Object.create(null),
+        player: {
+          food: 180,
+          wood: 220,
+          gold: 40,
+          stone: 80
+        },
+        wave: 0,
+        nextWave: 42
+      };
+
+      function resize() {
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        canvas.width = Math.floor(innerWidth * dpr);
+        canvas.height = Math.floor(innerHeight * dpr);
+        canvas.style.width = innerWidth + "px";
+        canvas.style.height = innerHeight + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        mini.width = 164 * dpr;
+        mini.height = 110 * dpr;
+        mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        clampCamera();
+      }
+
+      function id() { return state.nextId++; }
+      function rand(a, b) { return a + Math.random() * (b - a); }
+      function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      function has(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+
+      function screenToWorld(x, y) {
+        return {
+          x: state.camera.x + x / state.camera.z,
+          y: state.camera.y + y / state.camera.z
+        };
+      }
+
+      function worldToScreen(x, y) {
+        return {
+          x: (x - state.camera.x) * state.camera.z,
+          y: (y - state.camera.y) * state.camera.z
+        };
+      }
+
+      function clampCamera() {
+        const vw = innerWidth / state.camera.z;
+        const vh = innerHeight / state.camera.z;
+        state.camera.x = clamp(state.camera.x, 0, Math.max(0, WORLD.w - vw));
+        state.camera.y = clamp(state.camera.y, 0, Math.max(0, WORLD.h - vh));
+      }
+
+      function createUnit(type, team, x, y) {
+        const t = UNITS[type];
+        const unit = {
+          id: id(),
+          kind: "unit",
+          type,
+          team,
+          x,
+          y,
+          tx: x,
+          ty: y,
+          radius: t.radius,
+          hp: t.maxHp,
+          maxHp: t.maxHp,
+          speed: t.speed,
+          attackTimer: 0,
+          order: "idle",
+          target: null,
+          carryType: null,
+          carry: 0,
+          capacity: type === "villager" ? 16 : 0,
+          buildTask: null,
+          selected: false,
+          stuck: rand(0, 1)
+        };
+        state.units.push(unit);
+        return unit;
+      }
+
+      function createBuilding(type, team, x, y, ghost = false) {
+        const t = BUILDINGS[type];
+        const b = {
+          id: id(),
+          kind: "building",
+          type,
+          team,
+          x,
+          y,
+          radius: t.size * 0.55,
+          size: t.size,
+          hp: ghost ? Math.round(t.maxHp * 0.18) : t.maxHp,
+          maxHp: t.maxHp,
+          complete: !ghost,
+          buildProgress: ghost ? 0.18 : 1,
+          queue: [],
+          trainTimer: 0,
+          attackTimer: 0,
+          selected: false
+        };
+        state.buildings.push(b);
+        return b;
+      }
+
+      function createResource(type, x, y, amount) {
+        const radii = { food: 26, wood: 28, gold: 24, stone: 25 };
+        const r = {
+          id: id(),
+          kind: "resource",
+          type,
+          team: TEAM_NEUTRAL,
+          x,
+          y,
+          amount,
+          maxAmount: amount,
+          variant: rand(0, 1),
+          scale: rand(0.86, 1.18),
+          radius: radii[type]
+        };
+        state.resources.push(r);
+        return r;
+      }
+
+      function seedResources() {
+        const treeClusters = [
+          [350, 380], [560, 210], [850, 470], [1160, 260], [460, 760],
+          [1030, 890], [1500, 520], [1800, 320], [2070, 720], [1330, 1180],
+          [720, 1220], [2050, 1250]
+        ];
+        for (const [cx, cy] of treeClusters) {
+          for (let i = 0; i < 9; i++) {
+            createResource("wood", cx + rand(-86, 86), cy + rand(-62, 62), 90);
+          }
+        }
+        const berryClusters = [[430, 610], [900, 760], [1700, 960], [620, 1050]];
+        for (const [cx, cy] of berryClusters) {
+          for (let i = 0; i < 6; i++) {
+            createResource("food", cx + rand(-52, 52), cy + rand(-44, 44), 70);
+          }
+        }
+        const goldClusters = [[780, 350], [1280, 650], [1900, 550], [1610, 1320]];
+        for (const [cx, cy] of goldClusters) {
+          for (let i = 0; i < 4; i++) {
+            createResource("gold", cx + rand(-42, 42), cy + rand(-38, 38), 105);
+          }
+        }
+        const stoneClusters = [[1030, 1160], [1510, 820], [2190, 990]];
+        for (const [cx, cy] of stoneClusters) {
+          for (let i = 0; i < 4; i++) {
+            createResource("stone", cx + rand(-40, 40), cy + rand(-36, 36), 105);
+          }
+        }
+      }
+
+      function resetGame() {
+        state.running = true;
+        state.ended = false;
+        state.time = 0;
+        state.last = performance.now();
+        state.nextId = 1;
+        state.units.length = 0;
+        state.buildings.length = 0;
+        state.resources.length = 0;
+        state.projectiles.length = 0;
+        state.floating.length = 0;
+        state.selected.length = 0;
+        state.pendingBuild = null;
+        state.player = { food: 180, wood: 220, gold: 40, stone: 80 };
+        state.wave = 0;
+        state.nextWave = 42;
+        state.camera = { x: 210, y: 180, z: 1 };
+
+        seedResources();
+
+        const tc = createBuilding("townCenter", TEAM_PLAYER, 390, 430);
+        createBuilding("house", TEAM_PLAYER, 300, 540);
+        createBuilding("house", TEAM_PLAYER, 490, 555);
+        createUnit("villager", TEAM_PLAYER, 350, 500);
+        createUnit("villager", TEAM_PLAYER, 420, 520);
+        createUnit("villager", TEAM_PLAYER, 455, 455);
+        createUnit("villager", TEAM_PLAYER, 330, 390);
+        createUnit("spearman", TEAM_PLAYER, 500, 420);
+
+        createBuilding("townCenter", TEAM_ENEMY, 2200, 390);
+        createBuilding("barracks", TEAM_ENEMY, 2070, 505);
+        createBuilding("tower", TEAM_ENEMY, 2295, 520);
+        createUnit("raider", TEAM_ENEMY, 2115, 565);
+        createUnit("raider", TEAM_ENEMY, 2170, 565);
+        createUnit("brute", TEAM_ENEMY, 2250, 595);
+
+        selectOnly(tc);
+        updateHud();
+        toast("摧毁东北方敌军主帐即可获胜。");
+        clampCamera();
+      }
+
+      function popUsed() {
+        return state.units.filter(u => u.team === TEAM_PLAYER).length;
+      }
+
+      function popCap() {
+        return state.buildings
+          .filter(b => b.team === TEAM_PLAYER && b.complete)
+          .reduce((n, b) => n + (BUILDINGS[b.type].pop || 0), 0);
+      }
+
+      function canAfford(cost) {
+        return Object.entries(cost).every(([k, v]) => state.player[k] >= v);
+      }
+
+      function spend(cost) {
+        if (!canAfford(cost)) return false;
+        Object.entries(cost).forEach(([k, v]) => { state.player[k] -= v; });
+        updateHud();
+        return true;
+      }
+
+      function costText(cost) {
+        return Object.entries(cost).map(([k, v]) => `${RESOURCE_INFO[k].label}${v}`).join(" ");
+      }
+
+      function toast(text) {
+        toastEl.textContent = text;
+        toastEl.classList.add("show");
+        state.messageTimer = 2.4;
+      }
+
+      function alive(list) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (list[i].hp <= 0 || (has(list[i], "amount") && list[i].amount <= 0)) list.splice(i, 1);
+        }
+      }
+
+      function clearSelection() {
+        state.selected.forEach(e => { e.selected = false; });
+        state.selected.length = 0;
+      }
+
+      function selectOnly(entity) {
+        clearSelection();
+        if (!entity) return;
+        entity.selected = true;
+        state.selected.push(entity);
+        updateHud();
+      }
+
+      function addSelection(entity) {
+        if (!entity || entity.team !== TEAM_PLAYER) return;
+        if (!state.selected.includes(entity)) {
+          entity.selected = true;
+          state.selected.push(entity);
+        }
+      }
+
+      function selectBox(a, b) {
+        clearSelection();
+        const minX = Math.min(a.x, b.x);
+        const maxX = Math.max(a.x, b.x);
+        const minY = Math.min(a.y, b.y);
+        const maxY = Math.max(a.y, b.y);
+        const units = state.units.filter(u => u.team === TEAM_PLAYER && u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY);
+        units.forEach(addSelection);
+        if (!state.selected.length) {
+          const buildings = state.buildings.filter(x => x.team === TEAM_PLAYER && x.x >= minX && x.x <= maxX && x.y >= minY && x.y <= maxY);
+          if (buildings[0]) addSelection(buildings[0]);
+        }
+        updateHud();
+      }
+
+      function entityAt(world, includeNeutral = true) {
+        const all = [
+          ...state.units,
+          ...state.buildings,
+          ...(includeNeutral ? state.resources : [])
+        ].filter(e => e.hp > 0 || e.amount > 0);
+        all.sort((a, b) => {
+          const ar = a.kind === "building" ? 20 : a.radius;
+          const br = b.kind === "building" ? 20 : b.radius;
+          return dist(world, a) - ar - (dist(world, b) - br);
+        });
+        return all.find(e => {
+          const r = e.kind === "building" ? e.radius : e.radius + 8;
+          return dist(world, e) <= r;
+        });
+      }
+
+      function nearestDropoff(unit) {
+        let best = null;
+        let bestD = Infinity;
+        for (const b of state.buildings) {
+          if (b.team === unit.team && b.complete && b.type === "townCenter") {
+            const d = dist(unit, b);
+            if (d < bestD) {
+              best = b;
+              bestD = d;
+            }
+          }
+        }
+        return best;
+      }
+
+      function orderMove(unit, x, y, spreadIndex = 0) {
+        const angle = spreadIndex * 1.7;
+        const spread = Math.min(70, spreadIndex * 7);
+        unit.order = "move";
+        unit.target = null;
+        unit.tx = clamp(x + Math.cos(angle) * spread, 20, WORLD.w - 20);
+        unit.ty = clamp(y + Math.sin(angle) * spread, 20, WORLD.h - 20);
+      }
+
+      function orderGather(unit, res) {
+        if (unit.type !== "villager") {
+          toast("只有村民可以采集资源。");
+          return;
+        }
+        unit.order = "gather";
+        unit.target = res;
+        unit.tx = res.x;
+        unit.ty = res.y;
+      }
+
+      function orderAttack(unit, target) {
+        unit.order = "attack";
+        unit.target = target;
+        unit.tx = target.x;
+        unit.ty = target.y;
+      }
+
+      function orderBuild(unit, building) {
+        if (unit.type !== "villager") return;
+        unit.order = "build";
+        unit.target = building;
+        unit.tx = building.x;
+        unit.ty = building.y;
+      }
+
+      function issueRightClick(world) {
+        const target = entityAt(world, true);
+        const units = state.selected.filter(e => e.kind === "unit" && e.team === TEAM_PLAYER);
+        if (!units.length) return;
+
+        if (target && target.kind === "resource") {
+          units.forEach(u => orderGather(u, target));
+          return;
+        }
+        if (target && target.team === TEAM_ENEMY) {
+          units.forEach(u => orderAttack(u, target));
+          return;
+        }
+        units.forEach((u, i) => orderMove(u, world.x, world.y, i));
+      }
+
+      function validBuildSpot(type, x, y) {
+        const size = BUILDINGS[type].size;
+        if (x < size || y < size || x > WORLD.w - size || y > WORLD.h - size) return false;
+        const blockers = [...state.buildings, ...state.resources, ...state.units];
+        return !blockers.some(b => dist({ x, y }, b) < (BUILDINGS[type].size * 0.58 + (b.radius || 20)));
+      }
+
+      function placeBuilding(type, world) {
+        const cost = COSTS[type];
+        if (!canAfford(cost)) {
+          toast("资源不足：" + costText(cost));
+          state.pendingBuild = null;
+          return;
+        }
+        if (!validBuildSpot(type, world.x, world.y)) {
+          toast("这里太拥挤，换一块空地。");
+          return;
+        }
+        spend(cost);
+        const b = createBuilding(type, TEAM_PLAYER, world.x, world.y, true);
+        const builders = state.selected.filter(e => e.kind === "unit" && e.team === TEAM_PLAYER && e.type === "villager");
+        if (builders.length) builders.forEach(u => orderBuild(u, b));
+        state.pendingBuild = null;
+        selectOnly(b);
+        toast(`${BUILDINGS[type].name}地基已放置。`);
+      }
+
+      function train(building, type) {
+        if (!building || !building.complete) return;
+        if (popUsed() >= popCap()) {
+          toast("人口已满，需要建造房屋。");
+          return;
+        }
+        const cost = COSTS[type];
+        if (!spend(cost)) {
+          toast("资源不足：" + costText(cost));
+          return;
+        }
+        building.queue.push(type);
+        if (building.queue.length === 1) building.trainTimer = trainTime(type);
+        updateHud();
+      }
+
+      function trainTime(type) {
+        if (type === "villager") return 9;
+        if (type === "archer") return 13;
+        return 11;
+      }
+
+      function spawnTrained(building, type) {
+        const angle = building.team === TEAM_PLAYER ? 1.0 : 2.8;
+        const u = createUnit(type, building.team, building.x + Math.cos(angle) * 78, building.y + Math.sin(angle) * 78);
+        if (building.team === TEAM_ENEMY) {
+          const target = playerBase();
+          if (target) orderAttack(u, target);
+        } else {
+          selectOnly(u);
+          toast(`${UNITS[type].name}已训练完成。`);
+        }
+      }
+
+      function playerBase() {
+        return state.buildings.find(b => b.team === TEAM_PLAYER && b.type === "townCenter");
+      }
+
+      function enemyBase() {
+        return state.buildings.find(b => b.team === TEAM_ENEMY && b.type === "townCenter");
+      }
+
+      function updateHud() {
+        const entries = ["food", "wood", "gold", "stone"].map(k => {
+          const info = RESOURCE_INFO[k];
+          return `<div class="resource"><span class="icon" style="color:${info.color}">${info.icon}</span><span>${Math.floor(state.player[k])}<small>${info.label}</small></span></div>`;
+        });
+        entries.push(`<div class="resource"><span class="icon" style="color:#90c7df">◆</span><span>${popUsed()}/${popCap()}<small>人口</small></span></div>`);
+        resourcesEl.innerHTML = entries.join("");
+
+        const first = state.selected[0];
+        commandsEl.innerHTML = "";
+        if (!first) {
+          portraitEl.textContent = "◇";
+          selNameEl.textContent = "未选择";
+          selTextEl.textContent = "左键框选单位，右键移动、采集或攻击。";
+          selHpEl.style.width = "0%";
+          addGeneralCommands();
+          return;
+        }
+
+        const selectedUnits = state.selected.filter(e => e.kind === "unit");
+        if (state.selected.length > 1 && selectedUnits.length) {
+          portraitEl.textContent = String(selectedUnits.length);
+          selNameEl.textContent = `已选择 ${selectedUnits.length} 个单位`;
+          selTextEl.textContent = "右键下达移动、采集或攻击命令。";
+          const avg = selectedUnits.reduce((n, u) => n + u.hp / u.maxHp, 0) / selectedUnits.length;
+          selHpEl.style.width = `${Math.round(avg * 100)}%`;
+          const hasVillager = selectedUnits.some(u => u.type === "villager");
+          if (hasVillager) addVillagerBuildCommands();
+          return;
+        }
+
+        if (first.kind === "unit") {
+          const u = UNITS[first.type];
+          portraitEl.textContent = u.glyph;
+          selNameEl.textContent = u.name;
+          const carrying = first.carry ? ` 携带${RESOURCE_INFO[first.carryType].label}${Math.floor(first.carry)}。` : "";
+          selTextEl.textContent = `${u.line}${carrying}`;
+          selHpEl.style.width = `${Math.round((first.hp / first.maxHp) * 100)}%`;
+          if (first.type === "villager") addVillagerBuildCommands();
+          addUnitCommands();
+          return;
+        }
+
+        if (first.kind === "building") {
+          const b = BUILDINGS[first.type];
+          portraitEl.textContent = first.complete ? buildingGlyph(first.type) : "□";
+          selNameEl.textContent = first.complete ? b.name : `${b.name}地基`;
+          const q = first.queue.length ? ` 队列：${first.queue.map(t => UNITS[t].name).join("、")}` : "";
+          selTextEl.textContent = first.complete ? `耐久 ${Math.ceil(first.hp)}/${b.maxHp}.${q}` : `建造进度 ${Math.round(first.buildProgress * 100)}%。`;
+          selHpEl.style.width = `${Math.round((first.hp / first.maxHp) * 100)}%`;
+          if (first.complete && first.type === "townCenter") {
+            addCommand("训练村民", "食物50", "人", () => train(first, "villager"));
+          }
+          if (first.complete && first.type === "barracks") {
+            addCommand("训练持矛兵", "食物40 木材25", "矛", () => train(first, "spearman"));
+            addCommand("训练弓手", "食物35 木45 金15", "弓", () => train(first, "archer"));
+          }
+        }
+      }
+
+      function addGeneralCommands() {
+        addCommand("选择主帐", "H", "⌂", () => focusTownCenter());
+      }
+
+      function addUnitCommands() {
+        addCommand("停止", "S", "■", () => {
+          state.selected.filter(e => e.kind === "unit").forEach(u => {
+            u.order = "idle";
+            u.target = null;
+            u.tx = u.x;
+            u.ty = u.y;
+          });
+        });
+      }
+
+      function addVillagerBuildCommands() {
+        addCommand("建造房屋", costText(COSTS.house), "⌂", () => setBuild("house"));
+        addCommand("建造兵营", costText(COSTS.barracks), "▣", () => setBuild("barracks"));
+        addCommand("建造箭塔", costText(COSTS.tower), "▲", () => setBuild("tower"));
+      }
+
+      function addCommand(label, sub, glyph, fn) {
+        const btn = document.createElement("button");
+        btn.className = "cmd";
+        btn.innerHTML = `<span class="glyph">${glyph}</span><span><b>${label}</b><span>${sub}</span></span>`;
+        btn.addEventListener("click", fn);
+        commandsEl.appendChild(btn);
+      }
+
+      function setBuild(type) {
+        state.pendingBuild = type;
+        toast(`选择位置放置${BUILDINGS[type].name}。`);
+      }
+
+      function focusTownCenter() {
+        const tc = playerBase();
+        if (!tc) return;
+        selectOnly(tc);
+        state.camera.x = tc.x - innerWidth / state.camera.z * 0.5;
+        state.camera.y = tc.y - innerHeight / state.camera.z * 0.45;
+        clampCamera();
+      }
+
+      function buildingGlyph(type) {
+        return { townCenter: "⌂", house: "⌂", barracks: "▣", tower: "▲" }[type] || "□";
+      }
+
+      function update(dt) {
+        if (!state.running || state.ended) return;
+        state.time += dt;
+        if (state.messageTimer > 0) {
+          state.messageTimer -= dt;
+          if (state.messageTimer <= 0) toastEl.classList.remove("show");
+        }
+
+        const camSpeed = 520 / state.camera.z;
+        if (state.keys.w || state.keys.ArrowUp) state.camera.y -= camSpeed * dt;
+        if (state.keys.s || state.keys.ArrowDown) state.camera.y += camSpeed * dt;
+        if (state.keys.a || state.keys.ArrowLeft) state.camera.x -= camSpeed * dt;
+        if (state.keys.d || state.keys.ArrowRight) state.camera.x += camSpeed * dt;
+        clampCamera();
+
+        updateUnits(dt);
+        updateBuildings(dt);
+        updateProjectiles(dt);
+        updateAI(dt);
+        updateFloating(dt);
+        alive(state.units);
+        alive(state.buildings);
+        alive(state.resources);
+        checkEndState();
+        updateHud();
+      }
+
+      function updateUnits(dt) {
+        for (const u of state.units) {
+          u.attackTimer = Math.max(0, u.attackTimer - dt);
+          if (u.team === TEAM_ENEMY && (!u.target || targetGone(u.target))) {
+            const target = nearestEnemy(u, TEAM_PLAYER);
+            if (target) orderAttack(u, target);
+          }
+
+          if (u.order === "move") {
+            moveToward(u, u.tx, u.ty, dt);
+            if (Math.hypot(u.x - u.tx, u.y - u.ty) < 5) u.order = "idle";
+          } else if (u.order === "gather") {
+            updateGather(u, dt);
+          } else if (u.order === "return") {
+            updateReturn(u, dt);
+          } else if (u.order === "build") {
+            updateBuildOrder(u, dt);
+          } else if (u.order === "attack") {
+            updateAttack(u, dt);
+          } else if (u.order === "idle") {
+            const foe = nearestEnemyInRange(u, u.team === TEAM_PLAYER ? TEAM_ENEMY : TEAM_PLAYER, 190);
+            if (foe && u.type !== "villager") orderAttack(u, foe);
+          }
+          keepInside(u);
+        }
+        separateUnits(dt);
+      }
+
+      function moveToward(u, x, y, dt) {
+        const dx = x - u.x;
+        const dy = y - u.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 0.01) return;
+        const step = Math.min(d, u.speed * dt);
+        u.x += dx / d * step;
+        u.y += dy / d * step;
+      }
+
+      function keepInside(u) {
+        u.x = clamp(u.x, 8, WORLD.w - 8);
+        u.y = clamp(u.y, 8, WORLD.h - 8);
+      }
+
+      function separateUnits(dt) {
+        for (let i = 0; i < state.units.length; i++) {
+          for (let j = i + 1; j < state.units.length; j++) {
+            const a = state.units[i];
+            const b = state.units[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const min = a.radius + b.radius - 2;
+            if (d < min) {
+              const push = (min - d) * 0.48;
+              const nx = dx / d;
+              const ny = dy / d;
+              a.x -= nx * push;
+              a.y -= ny * push;
+              b.x += nx * push;
+              b.y += ny * push;
+            }
+          }
+        }
+      }
+
+      function updateGather(u, dt) {
+        const res = u.target;
+        if (!res || res.amount <= 0) {
+          u.order = "idle";
+          u.target = null;
+          return;
+        }
+        const range = u.radius + res.radius + 4;
+        if (dist(u, res) > range) {
+          moveToward(u, res.x, res.y, dt);
+          return;
+        }
+        u.carryType = res.type;
+        const rate = res.type === "wood" ? 8 : 10;
+        const take = Math.min(rate * dt, res.amount, u.capacity - u.carry);
+        u.carry += take;
+        res.amount -= take;
+        if (u.carry >= u.capacity - 0.1 || res.amount <= 0) {
+          const drop = nearestDropoff(u);
+          if (drop) {
+            u.order = "return";
+            u.target = drop;
+            u.tx = drop.x;
+            u.ty = drop.y;
+          }
+        }
+      }
+
+      function updateReturn(u, dt) {
+        const drop = u.target && u.target.hp > 0 ? u.target : nearestDropoff(u);
+        if (!drop) {
+          u.order = "idle";
+          return;
+        }
+        if (dist(u, drop) > drop.radius + u.radius + 8) {
+          moveToward(u, drop.x, drop.y, dt);
+          return;
+        }
+        if (u.carryType && u.carry > 0 && u.team === TEAM_PLAYER) {
+          state.player[u.carryType] += Math.floor(u.carry);
+          state.floating.push({ x: u.x, y: u.y - 20, text: `+${Math.floor(u.carry)} ${RESOURCE_INFO[u.carryType].label}`, life: 1.2, color: RESOURCE_INFO[u.carryType].color });
+        }
+        const oldType = u.carryType;
+        const oldTarget = state.resources
+          .filter(r => r.type === oldType && r.amount > 0)
+          .sort((a, b) => dist(u, a) - dist(u, b))[0];
+        u.carry = 0;
+        u.carryType = null;
+        if (oldTarget) orderGather(u, oldTarget);
+        else u.order = "idle";
+      }
+
+      function updateBuildOrder(u, dt) {
+        const b = u.target;
+        if (!b || b.hp <= 0 || b.complete) {
+          u.order = "idle";
+          return;
+        }
+        const range = u.radius + b.radius + 12;
+        if (dist(u, b) > range) {
+          moveToward(u, b.x, b.y, dt);
+          return;
+        }
+        b.buildProgress += dt * 0.1;
+        b.hp = Math.min(b.maxHp, b.hp + b.maxHp * dt * 0.1);
+        if (b.buildProgress >= 1) {
+          b.complete = true;
+          b.buildProgress = 1;
+          b.hp = b.maxHp;
+          u.order = "idle";
+          toast(`${BUILDINGS[b.type].name}建造完成。`);
+        }
+      }
+
+      function updateAttack(u, dt) {
+        let target = u.target;
+        if (!target || targetGone(target) || target.team === u.team) {
+          target = nearestEnemy(u, u.team === TEAM_PLAYER ? TEAM_ENEMY : TEAM_PLAYER);
+          u.target = target;
+          if (!target) {
+            u.order = "idle";
+            return;
+          }
+        }
+        const t = UNITS[u.type];
+        const range = t.range + (target.kind === "building" ? target.radius : target.radius);
+        if (dist(u, target) > range) {
+          moveToward(u, target.x, target.y, dt);
+          return;
+        }
+        if (u.attackTimer <= 0) {
+          u.attackTimer = t.cooldown;
+          if (t.range > 45) {
+            state.projectiles.push({
+              x: u.x,
+              y: u.y - 12,
+              target,
+              speed: 430,
+              damage: t.damage,
+              team: u.team,
+              color: u.team === TEAM_PLAYER ? "#e7d28a" : "#ef7d64"
+            });
+          } else {
+            damage(target, t.damage, u);
+          }
+        }
+      }
+
+      function updateBuildings(dt) {
+        for (const b of state.buildings) {
+          if (!b.complete || b.hp <= 0) continue;
+          if (b.queue.length) {
+            b.trainTimer -= dt;
+            if (b.trainTimer <= 0) {
+              const next = b.queue.shift();
+              spawnTrained(b, next);
+              b.trainTimer = b.queue.length ? trainTime(b.queue[0]) : 0;
+            }
+          }
+          if (b.type === "tower") {
+            b.attackTimer = Math.max(0, b.attackTimer - dt);
+            const info = BUILDINGS.tower;
+            const targetTeam = b.team === TEAM_PLAYER ? TEAM_ENEMY : TEAM_PLAYER;
+            const target = nearestEnemyInRange(b, targetTeam, info.range);
+            if (target && b.attackTimer <= 0) {
+              b.attackTimer = info.cooldown;
+              state.projectiles.push({
+                x: b.x,
+                y: b.y - 44,
+                target,
+                speed: 470,
+                damage: info.damage,
+                team: b.team,
+                color: b.team === TEAM_PLAYER ? "#dbf0a1" : "#ff866b"
+              });
+            }
+          }
+        }
+      }
+
+      function updateProjectiles(dt) {
+        for (let i = state.projectiles.length - 1; i >= 0; i--) {
+          const p = state.projectiles[i];
+          if (!p.target || targetGone(p.target)) {
+            state.projectiles.splice(i, 1);
+            continue;
+          }
+          const tx = p.target.x;
+          const ty = p.target.y - (p.target.kind === "building" ? 18 : 8);
+          const dx = tx - p.x;
+          const dy = ty - p.y;
+          const d = Math.hypot(dx, dy);
+          const step = p.speed * dt;
+          if (d <= step + 8) {
+            damage(p.target, p.damage, p);
+            state.projectiles.splice(i, 1);
+          } else {
+            p.x += dx / d * step;
+            p.y += dy / d * step;
+          }
+        }
+      }
+
+      function updateFloating(dt) {
+        for (let i = state.floating.length - 1; i >= 0; i--) {
+          const f = state.floating[i];
+          f.life -= dt;
+          f.y -= 18 * dt;
+          if (f.life <= 0) state.floating.splice(i, 1);
+        }
+      }
+
+      function damage(target, amount, source) {
+        if (!target || target.hp <= 0) return;
+        target.hp -= amount;
+        state.floating.push({
+          x: target.x + rand(-10, 10),
+          y: target.y - (target.kind === "building" ? 35 : 18),
+          text: `-${Math.round(amount)}`,
+          life: 0.75,
+          color: source.team === TEAM_PLAYER ? "#f1d36f" : "#f07c67"
+        });
+        if (target.hp <= 0) {
+          target.selected = false;
+          state.selected = state.selected.filter(e => e !== target);
+          for (const u of state.units) {
+            if (u.target === target) {
+              u.target = null;
+              u.order = "idle";
+            }
+          }
+        }
+      }
+
+      function targetGone(target) {
+        if (!target) return true;
+        if (target.kind === "resource") return target.amount <= 0 || !state.resources.includes(target);
+        if (target.kind === "unit") return target.hp <= 0 || !state.units.includes(target);
+        return target.hp <= 0 || !state.buildings.includes(target);
+      }
+
+      function nearestEnemy(source, enemyTeam) {
+        const options = [
+          ...state.units.filter(u => u.team === enemyTeam),
+          ...state.buildings.filter(b => b.team === enemyTeam && b.complete)
+        ];
+        options.sort((a, b) => dist(source, a) - dist(source, b));
+        return options[0] || null;
+      }
+
+      function nearestEnemyInRange(source, enemyTeam, range) {
+        const target = nearestEnemy(source, enemyTeam);
+        return target && dist(source, target) <= range + (target.radius || 0) ? target : null;
+      }
+
+      function updateAI(dt) {
+        if (state.time >= state.nextWave) {
+          state.wave += 1;
+          state.nextWave += Math.max(25, 44 - state.wave * 2);
+          spawnWave();
+        }
+
+        const enemyBarracks = state.buildings.find(b => b.team === TEAM_ENEMY && b.type === "barracks" && b.complete);
+        if (enemyBarracks && enemyBarracks.queue.length < 1 && Math.random() < dt * 0.05) {
+          enemyBarracks.queue.push(Math.random() > 0.72 ? "brute" : "raider");
+          enemyBarracks.trainTimer = enemyBarracks.trainTimer || 14;
+        }
+      }
+
+      function spawnWave() {
+        const base = enemyBase();
+        if (!base) return;
+        const count = 2 + Math.min(6, state.wave);
+        for (let i = 0; i < count; i++) {
+          const type = state.wave > 2 && i % 3 === 0 ? "brute" : "raider";
+          const u = createUnit(type, TEAM_ENEMY, base.x + rand(-90, 90), base.y + rand(90, 150));
+          const target = playerBase();
+          if (target) orderAttack(u, target);
+        }
+        toast(`敌军第 ${state.wave} 波正在靠近。`);
+      }
+
+      function checkEndState() {
+        if (state.ended) return;
+        const p = playerBase();
+        const e = enemyBase();
+        if (!p) endGame(false);
+        if (!e) endGame(true);
+      }
+
+      function endGame(win) {
+        state.ended = true;
+        state.running = false;
+        startScreen.classList.remove("hidden");
+        startScreen.querySelector("h2").textContent = win ? "胜利" : "营地陷落";
+        startScreen.querySelector("p").textContent = win
+          ? "你摧毁了敌军主帐，古原恢复平静。可以再来一局，试试更快的推进。"
+          : "主帐被摧毁了。下一局可以更早建房、造兵营，并把箭塔放在主帐附近。";
+        startBtn.textContent = "重新开始";
+        quickBtn.textContent = "回到主帐";
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, innerWidth, innerHeight);
+        ctx.save();
+        ctx.scale(state.camera.z, state.camera.z);
+        ctx.translate(-state.camera.x, -state.camera.y);
+        drawTerrain();
+        drawResources();
+        drawBuildings();
+        drawUnits();
+        drawProjectiles();
+        drawBuildGhost();
+        drawFloating();
+        ctx.restore();
+        drawSelectionRect();
+        drawMinimap();
+      }
+
+      function drawTerrain() {
+        const g = ctx.createLinearGradient(0, 0, WORLD.w, WORLD.h);
+        g.addColorStop(0, "#49683b");
+        g.addColorStop(0.34, "#687947");
+        g.addColorStop(0.68, "#7c7445");
+        g.addColorStop(1, "#9a7b42");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+
+        drawTerrainPatches();
+        drawRiver();
+        drawPaths();
+        drawGroundDetails();
+
+        ctx.strokeStyle = "rgba(255,255,255,0.026)";
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= WORLD.w; x += TILE) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, WORLD.h);
+          ctx.stroke();
+        }
+        for (let y = 0; y <= WORLD.h; y += TILE) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(WORLD.w, y);
+          ctx.stroke();
+        }
+      }
+
+      function drawTerrainPatches() {
+        ctx.save();
+        const patches = [
+          [300, 330, 280, 130, "#3d5f35", 0.28],
+          [760, 560, 360, 170, "#78945a", 0.18],
+          [1170, 940, 460, 210, "#8f854f", 0.22],
+          [1730, 515, 420, 160, "#5e7746", 0.22],
+          [2090, 1000, 390, 190, "#9b8150", 0.22],
+          [600, 1260, 340, 170, "#48643a", 0.2],
+          [1510, 1310, 420, 190, "#766a46", 0.2]
+        ];
+        for (const [x, y, rx, ry, color, alpha] of patches) {
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, Math.sin(x) * 0.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawGroundDetails() {
+        ctx.save();
+        for (let i = 0; i < 210; i++) {
+          const x = noisePos(i, 17, WORLD.w);
+          const y = noisePos(i, 43, WORLD.h);
+          const s = 0.7 + noisePos(i, 5, 9) / 10;
+          const dry = y > 950 || x > 1650;
+          drawGrassTuft(x, y, s, dry);
+        }
+        for (let i = 0; i < 80; i++) {
+          const x = noisePos(i, 71, WORLD.w);
+          const y = noisePos(i, 91, WORLD.h);
+          ctx.globalAlpha = 0.22 + noisePos(i, 7, 12) / 100;
+          ctx.fillStyle = i % 3 === 0 ? "#756d54" : "#524b3c";
+          ctx.beginPath();
+          ctx.ellipse(x, y, 2 + noisePos(i, 11, 5), 1.4 + noisePos(i, 13, 4), noisePos(i, 19, 6), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawRiver() {
+        ctx.save();
+        ctx.globalAlpha = 0.46;
+        ctx.strokeStyle = "#253d3e";
+        ctx.lineWidth = 76;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, 1180);
+        ctx.bezierCurveTo(480, 1030, 650, 1420, 1050, 1250);
+        ctx.bezierCurveTo(1450, 1080, 1710, 1370, 2600, 1120);
+        ctx.stroke();
+        ctx.globalAlpha = 0.92;
+        ctx.strokeStyle = "#4b7580";
+        ctx.lineWidth = 58;
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(188,226,224,0.2)";
+        ctx.lineWidth = 16;
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(238,255,242,0.18)";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        for (let i = 0; i < 28; i++) {
+          const x = noisePos(i, 131, WORLD.w);
+          const y = 1170 + Math.sin(i * 1.8) * 72 + noisePos(i, 151, 70) - 35;
+          drawReed(x, y, 0.8 + noisePos(i, 31, 7) / 10);
+        }
+        ctx.restore();
+      }
+
+      function drawPaths() {
+        ctx.save();
+        ctx.globalAlpha = 0.4;
+        ctx.strokeStyle = "#5d4630";
+        ctx.lineWidth = 46;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(365, 470);
+        ctx.bezierCurveTo(770, 440, 1260, 440, 1710, 455);
+        ctx.bezierCurveTo(1930, 465, 2070, 425, 2220, 410);
+        ctx.stroke();
+        ctx.globalAlpha = 0.78;
+        ctx.strokeStyle = "#a48658";
+        ctx.lineWidth = 31;
+        ctx.stroke();
+        ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = "#d0b57a";
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawResources() {
+        const all = [...state.resources].sort((a, b) => a.y - b.y);
+        for (const r of all) {
+          const alpha = clamp(r.amount / r.maxAmount, 0.22, 1);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          if (r.type === "wood") drawTree(r.x, r.y, r.radius);
+          if (r.type === "food") drawBerry(r.x, r.y, r.radius);
+          if (r.type === "gold") drawRock(r.x, r.y, r.radius, "#d6ae44", "#8b6a23");
+          if (r.type === "stone") drawRock(r.x, r.y, r.radius, "#9fa3a4", "#616669");
+          ctx.restore();
+        }
+      }
+
+      function drawTree(x, y, r) {
+        const v = Math.abs(Math.sin(x * 12.9898 + y * 78.233));
+        const s = 0.92 + v * 0.22;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(s, s);
+        ctx.fillStyle = "rgba(24,19,13,0.34)";
+        ctx.beginPath();
+        ctx.ellipse(4, r * 0.72, r * 0.96, r * 0.36, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#5b3824";
+        roundRect(-5, -2, 10, r * 0.92, 4, true);
+        ctx.fillStyle = "rgba(221,172,101,0.34)";
+        roundRect(-2, 0, 2.5, r * 0.82, 2, true);
+        ctx.strokeStyle = "#47301f";
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        line(-2, 9, -14, -5);
+        line(3, 7, 16, -9);
+
+        drawLeafCluster(-13, -12, r * 0.66, "#244d2c", "#477b42");
+        drawLeafCluster(8, -18, r * 0.72, "#2f6536", "#5d944d");
+        drawLeafCluster(0, -33, r * 0.62, "#1f4428", "#3f7a3d");
+        drawLeafCluster(18, -4, r * 0.48, "#315f34", "#6c9c52");
+        ctx.fillStyle = "rgba(223,238,158,0.2)";
+        ellipse(-8, -33, r * 0.18, r * 0.09);
+        ellipse(11, -25, r * 0.16, r * 0.08);
+        ctx.restore();
+      }
+
+      function drawBerry(x, y, r) {
+        ctx.save();
+        ctx.fillStyle = "rgba(42,24,18,0.28)";
+        ellipse(x, y + r * 0.48, r * 0.78, r * 0.3);
+        ctx.strokeStyle = "#31552e";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 7; i++) {
+          const a = -Math.PI * 0.95 + i * 0.33;
+          line(x, y + r * 0.22, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.36);
+        }
+        ctx.fillStyle = "#3f7439";
+        ellipse(x - 9, y - 1, r * 0.46, r * 0.27);
+        ctx.fillStyle = "#527f3f";
+        ellipse(x + 6, y - 7, r * 0.56, r * 0.32);
+        ctx.fillStyle = "#2f6032";
+        ellipse(x + 1, y + 4, r * 0.58, r * 0.31);
+        for (let i = 0; i < 9; i++) {
+          const a = i * 0.78;
+          ctx.fillStyle = i % 2 ? "#d45d50" : "#b83f3d";
+          ellipse(x + Math.cos(a) * r * 0.34, y - 4 + Math.sin(a) * r * 0.2, 3.6, 3.2);
+          ctx.fillStyle = "rgba(255,221,186,0.5)";
+          ellipse(x + Math.cos(a) * r * 0.34 - 1, y - 5 + Math.sin(a) * r * 0.2, 1.1, 0.8);
+        }
+        ctx.restore();
+      }
+
+      function drawRock(x, y, r, fill, shade) {
+        ctx.save();
+        ctx.fillStyle = "rgba(20,18,15,0.28)";
+        ellipse(x, y + r * 0.48, r * 0.88, r * 0.3);
+        ctx.fillStyle = shade;
+        polygon([[x - r * 0.78, y + r * 0.22], [x - r * 0.36, y - r * 0.6], [x + r * 0.32, y - r * 0.54], [x + r * 0.8, y + r * 0.12], [x + r * 0.14, y + r * 0.58]]);
+        ctx.fillStyle = fill;
+        polygon([[x - r * 0.36, y - r * 0.6], [x + r * 0.32, y - r * 0.54], [x + r * 0.1, y - r * 0.05], [x - r * 0.56, y + r * 0.12]]);
+        ctx.fillStyle = "rgba(255,255,220,0.24)";
+        polygon([[x - r * 0.2, y - r * 0.46], [x + r * 0.2, y - r * 0.43], [x + r * 0.02, y - r * 0.24], [x - r * 0.34, y - r * 0.18]]);
+        ctx.strokeStyle = "rgba(42,34,28,0.34)";
+        ctx.lineWidth = 1.4;
+        line(x - r * 0.52, y + r * 0.12, x + r * 0.1, y - r * 0.05);
+        line(x + r * 0.1, y - r * 0.05, x + r * 0.52, y + r * 0.2);
+        ctx.restore();
+      }
+
+      function drawBuildings() {
+        const all = [...state.buildings].sort((a, b) => a.y - b.y);
+        for (const b of all) drawBuilding(b);
+      }
+
+      function drawBuilding(b) {
+        const s = b.size;
+        ctx.save();
+        ctx.globalAlpha = b.complete ? 1 : 0.74;
+        ctx.fillStyle = "rgba(20,16,12,0.28)";
+        ellipse(b.x, b.y + s * 0.36, s * 0.74, s * 0.34);
+        if (b.type === "townCenter") drawTownCenter(b, s);
+        if (b.type === "house") drawHouse(b, s);
+        if (b.type === "barracks") drawBarracks(b, s);
+        if (b.type === "tower") drawTower(b, s);
+        if (b.selected) drawSelectionRing(b.x, b.y, b.radius, b.team);
+        drawHealth(b);
+        if (!b.complete) {
+          ctx.fillStyle = "rgba(0,0,0,0.42)";
+          roundRect(b.x - s * 0.48, b.y - s * 0.75, s * 0.96, 8, 4, true);
+          ctx.fillStyle = "#e7b85a";
+          roundRect(b.x - s * 0.48, b.y - s * 0.75, s * 0.96 * b.buildProgress, 8, 4, true);
+        }
+        ctx.restore();
+      }
+
+      function teamTrim(team) {
+        return team === TEAM_PLAYER ? "#6db2d1" : "#db6657";
+      }
+
+      function drawTownCenter(b, s) {
+        const trim = teamTrim(b.team);
+        ctx.fillStyle = "#6b4d35";
+        roundRect(b.x - s * 0.46, b.y - s * 0.38, s * 0.92, s * 0.62, 5, true);
+        ctx.fillStyle = "#a17642";
+        polygon([[b.x - s * 0.55, b.y - s * 0.38], [b.x, b.y - s * 0.86], [b.x + s * 0.55, b.y - s * 0.38]]);
+        ctx.fillStyle = trim;
+        roundRect(b.x - s * 0.12, b.y - s * 0.05, s * 0.24, s * 0.28, 3, true);
+        ctx.fillStyle = "#3d2c21";
+        roundRect(b.x - s * 0.36, b.y - s * 0.19, s * 0.18, s * 0.16, 2, true);
+        roundRect(b.x + s * 0.18, b.y - s * 0.19, s * 0.18, s * 0.16, 2, true);
+      }
+
+      function drawHouse(b, s) {
+        ctx.fillStyle = "#6a4930";
+        roundRect(b.x - s * 0.42, b.y - s * 0.26, s * 0.84, s * 0.46, 4, true);
+        ctx.fillStyle = "#b37b40";
+        polygon([[b.x - s * 0.5, b.y - s * 0.26], [b.x, b.y - s * 0.68], [b.x + s * 0.5, b.y - s * 0.26]]);
+        ctx.fillStyle = teamTrim(b.team);
+        roundRect(b.x - s * 0.1, b.y - s * 0.04, s * 0.2, s * 0.24, 2, true);
+      }
+
+      function drawBarracks(b, s) {
+        ctx.fillStyle = "#5c5247";
+        roundRect(b.x - s * 0.5, b.y - s * 0.34, s, s * 0.55, 4, true);
+        ctx.fillStyle = "#8d6650";
+        polygon([[b.x - s * 0.58, b.y - s * 0.34], [b.x, b.y - s * 0.78], [b.x + s * 0.58, b.y - s * 0.34]]);
+        ctx.fillStyle = teamTrim(b.team);
+        roundRect(b.x - s * 0.46, b.y - s * 0.17, s * 0.92, 8, 3, true);
+        ctx.fillStyle = "#2b251f";
+        roundRect(b.x - s * 0.15, b.y - s * 0.04, s * 0.3, s * 0.25, 2, true);
+      }
+
+      function drawTower(b, s) {
+        ctx.fillStyle = "#6f6d64";
+        roundRect(b.x - s * 0.25, b.y - s * 0.68, s * 0.5, s * 0.86, 4, true);
+        ctx.fillStyle = "#969184";
+        polygon([[b.x - s * 0.36, b.y - s * 0.68], [b.x, b.y - s * 0.98], [b.x + s * 0.36, b.y - s * 0.68]]);
+        ctx.fillStyle = teamTrim(b.team);
+        roundRect(b.x - s * 0.32, b.y - s * 0.5, s * 0.64, 7, 2, true);
+      }
+
+      function drawUnits() {
+        const all = [...state.units].sort((a, b) => a.y - b.y);
+        for (const u of all) drawUnit(u);
+      }
+
+      function drawUnit(u) {
+        const c = u.team === TEAM_PLAYER ? "#5ba3c7" : "#c6544f";
+        const dark = u.team === TEAM_PLAYER ? "#2d5f7c" : "#7c2929";
+        const leather = "#5a3a26";
+        const skin = u.team === TEAM_PLAYER ? "#c89163" : "#b97755";
+        const metal = u.team === TEAM_PLAYER ? "#b9b6a4" : "#8f8b7d";
+        const moving = Math.hypot(u.tx - u.x, u.ty - u.y) > 7;
+        const bob = moving ? Math.sin(state.time * 9 + u.id) * 1.5 : 0;
+        const face = (u.tx - u.x) < -1 ? -1 : 1;
+        ctx.save();
+        ctx.fillStyle = "rgba(20,16,12,0.28)";
+        ellipse(u.x, u.y + u.radius * 0.68, u.radius * 0.9, u.radius * 0.36);
+        if (u.selected) drawSelectionRing(u.x, u.y, u.radius + 5, u.team);
+        ctx.translate(u.x, u.y + bob);
+        ctx.scale(face, 1);
+
+        ctx.strokeStyle = "#2e2118";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        line(-5, 8, -8, 16);
+        line(5, 8, 8, 16);
+        ctx.strokeStyle = leather;
+        ctx.lineWidth = 3;
+        line(-5, 7, -7, 15);
+        line(5, 7, 7, 15);
+
+        ctx.fillStyle = leather;
+        roundRect(-8, -4, 16, 18, 6, true);
+        ctx.fillStyle = c;
+        roundRect(-7, -9, 14, 18, 5, true);
+        ctx.fillStyle = "rgba(255,255,255,0.18)";
+        roundRect(-5, -8, 3, 14, 2, true);
+        ctx.fillStyle = dark;
+        roundRect(-9, -1, 18, 4, 2, true);
+
+        ctx.strokeStyle = skin;
+        ctx.lineWidth = 4;
+        line(-8, -3, -14, 4);
+        line(8, -3, 14, 3);
+
+        ctx.fillStyle = skin;
+        ellipse(0, -18, 7.2, 7.4);
+        ctx.fillStyle = u.type === "villager" ? "#513421" : metal;
+        if (u.type === "villager") {
+          ellipse(0, -22, 7.5, 3.6);
+        } else {
+          polygon([[-8, -19], [-3, -27], [7, -24], [8, -18], [0, -16]]);
+          ctx.fillStyle = "rgba(255,255,255,0.24)";
+          polygon([[-2, -25], [6, -23], [5, -21], [-4, -22]]);
+        }
+
+        ctx.strokeStyle = "#332519";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        if (u.type === "spearman") {
+          line(12, -7, 31, -31);
+          ctx.fillStyle = metal;
+          polygon([[31, -31], [25, -28], [29, -23]]);
+          ctx.fillStyle = "#795032";
+          roundRect(-12, -5, 7, 14, 4, true);
+        } else if (u.type === "archer") {
+          ctx.strokeStyle = "#4b3225";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(16, -8, 11, -1.15, 1.15);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(235,222,183,0.66)";
+          ctx.lineWidth = 1.2;
+          line(21, -18, 21, 2);
+          ctx.fillStyle = leather;
+          roundRect(-13, 0, 7, 15, 4, true);
+        } else if (u.type === "raider" || u.type === "brute") {
+          ctx.strokeStyle = "#3d2b1d";
+          ctx.lineWidth = u.type === "brute" ? 4 : 3;
+          line(12, -5, 25, -22);
+          ctx.fillStyle = metal;
+          polygon([[25, -22], [18, -20], [23, -15]]);
+          if (u.type === "brute") {
+            ctx.fillStyle = "rgba(60,39,27,0.85)";
+            roundRect(-13, -7, 8, 18, 4, true);
+          }
+        } else if (u.carry > 0) {
+          ctx.fillStyle = RESOURCE_INFO[u.carryType].color;
+          ellipse(15, 3, 6, 6);
+          ctx.fillStyle = "rgba(255,255,255,0.26)";
+          ellipse(13, 1, 2, 1.4);
+        }
+        ctx.restore();
+        drawHealth(u);
+      }
+
+      function drawProjectiles() {
+        for (const p of state.projectiles) {
+          ctx.save();
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ellipse(p.x, p.y, 4, 4);
+          ctx.restore();
+        }
+      }
+
+      function drawBuildGhost() {
+        if (!state.pendingBuild) return;
+        const w = screenToWorld(state.mouse.x, state.mouse.y);
+        const ok = validBuildSpot(state.pendingBuild, w.x, w.y);
+        const s = BUILDINGS[state.pendingBuild].size;
+        ctx.save();
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = ok ? "rgba(112, 204, 126, 0.28)" : "rgba(218, 82, 70, 0.28)";
+        ctx.strokeStyle = ok ? "rgba(130, 238, 145, 0.85)" : "rgba(255, 110, 96, 0.85)";
+        ctx.lineWidth = 2 / state.camera.z;
+        ellipse(w.x, w.y + s * 0.22, s * 0.62, s * 0.34);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawFloating() {
+        ctx.save();
+        ctx.font = "700 13px Segoe UI, Arial";
+        ctx.textAlign = "center";
+        for (const f of state.floating) {
+          ctx.globalAlpha = clamp(f.life, 0, 1);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, f.y);
+        }
+        ctx.restore();
+      }
+
+      function drawHealth(e) {
+        const show = e.selected || e.hp < e.maxHp;
+        if (!show) return;
+        const w = e.kind === "building" ? e.size * 0.72 : 34;
+        const y = e.y - (e.kind === "building" ? e.size * 0.92 : 35);
+        ctx.fillStyle = "rgba(0,0,0,0.5)";
+        roundRect(e.x - w / 2, y, w, 6, 3, true);
+        ctx.fillStyle = e.team === TEAM_PLAYER ? "#74d06c" : "#df6b5f";
+        roundRect(e.x - w / 2, y, w * clamp(e.hp / e.maxHp, 0, 1), 6, 3, true);
+      }
+
+      function drawSelectionRing(x, y, r, team) {
+        ctx.save();
+        ctx.strokeStyle = team === TEAM_PLAYER ? "#9fe4ff" : "#ff8d81";
+        ctx.lineWidth = 2 / state.camera.z;
+        ctx.setLineDash([8 / state.camera.z, 5 / state.camera.z]);
+        ctx.beginPath();
+        ctx.ellipse(x, y + r * 0.35, r * 1.08, r * 0.56, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function noisePos(i, salt, scale) {
+        const n = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
+        return (n - Math.floor(n)) * scale;
+      }
+
+      function drawGrassTuft(x, y, scale, dry) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.strokeStyle = dry ? "rgba(184,160,91,0.34)" : "rgba(87,130,61,0.36)";
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = "round";
+        line(0, 0, -5, -9);
+        line(0, 0, 1, -12);
+        line(0, 0, 6, -8);
+        if (!dry) {
+          ctx.strokeStyle = "rgba(166,190,104,0.24)";
+          line(1, 0, 8, -5);
+        }
+        ctx.restore();
+      }
+
+      function drawReed(x, y, scale) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.strokeStyle = "rgba(47,78,46,0.62)";
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        line(0, 0, -4, -22);
+        line(4, 1, 6, -18);
+        line(-5, 2, -10, -15);
+        ctx.fillStyle = "rgba(126,93,45,0.78)";
+        ellipse(-4, -23, 2.5, 6);
+        ellipse(6, -19, 2.3, 5);
+        ctx.restore();
+      }
+
+      function drawLeafCluster(x, y, r, shade, light) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = shade;
+        ellipse(0, 0, r * 0.82, r * 0.56);
+        ctx.fillStyle = light;
+        ellipse(-r * 0.2, -r * 0.14, r * 0.48, r * 0.3);
+        ctx.fillStyle = "rgba(13,44,20,0.28)";
+        ellipse(r * 0.2, r * 0.16, r * 0.52, r * 0.25);
+        ctx.restore();
+      }
+
+      function drawSelectionRect() {
+        if (!state.mouse.down || !state.mouse.drag) return;
+        const x = Math.min(state.mouse.sx, state.mouse.x);
+        const y = Math.min(state.mouse.sy, state.mouse.y);
+        const w = Math.abs(state.mouse.x - state.mouse.sx);
+        const h = Math.abs(state.mouse.y - state.mouse.sy);
+        ctx.save();
+        ctx.fillStyle = "rgba(118,190,220,0.13)";
+        ctx.strokeStyle = "rgba(149,224,255,0.9)";
+        ctx.lineWidth = 1;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+        ctx.restore();
+      }
+
+      function drawMinimap() {
+        const w = mini.clientWidth || 164;
+        const h = mini.clientHeight || 110;
+        mctx.clearRect(0, 0, w, h);
+        mctx.fillStyle = "#334829";
+        mctx.fillRect(0, 0, w, h);
+        mctx.fillStyle = "#4b6f76";
+        mctx.beginPath();
+        mctx.moveTo(0, h * 0.7);
+        mctx.bezierCurveTo(w * 0.3, h * 0.6, w * 0.42, h * 0.86, w * 0.65, h * 0.74);
+        mctx.bezierCurveTo(w * 0.82, h * 0.65, w * 0.9, h * 0.78, w, h * 0.66);
+        mctx.lineTo(w, h);
+        mctx.lineTo(0, h);
+        mctx.fill();
+        const sx = w / WORLD.w;
+        const sy = h / WORLD.h;
+        for (const r of state.resources) {
+          mctx.fillStyle = RESOURCE_INFO[r.type].color;
+          mctx.fillRect(r.x * sx, r.y * sy, 1.4, 1.4);
+        }
+        for (const b of state.buildings) {
+          mctx.fillStyle = b.team === TEAM_PLAYER ? "#8bd7f6" : "#ff7f73";
+          mctx.fillRect(b.x * sx - 2, b.y * sy - 2, 4, 4);
+        }
+        for (const u of state.units) {
+          mctx.fillStyle = u.team === TEAM_PLAYER ? "#c5f4ff" : "#ffb0a8";
+          mctx.fillRect(u.x * sx - 1, u.y * sy - 1, 2, 2);
+        }
+        const vx = state.camera.x * sx;
+        const vy = state.camera.y * sy;
+        const vw = innerWidth / state.camera.z * sx;
+        const vh = innerHeight / state.camera.z * sy;
+        mctx.strokeStyle = "rgba(255,255,255,0.8)";
+        mctx.lineWidth = 1;
+        mctx.strokeRect(vx, vy, vw, vh);
+      }
+
+      function ellipse(x, y, rx, ry) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function polygon(points) {
+        ctx.beginPath();
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function line(x1, y1, x2, y2) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      function roundRect(x, y, w, h, r, fill) {
+        const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.lineTo(x + w - rr, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+        ctx.lineTo(x + w, y + h - rr);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+        ctx.lineTo(x + rr, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+        ctx.lineTo(x, y + rr);
+        ctx.quadraticCurveTo(x, y, x + rr, y);
+        if (fill) ctx.fill(); else ctx.stroke();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - state.last) / 1000 || 0);
+        state.last = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      canvas.addEventListener("mousedown", e => {
+        if (!state.running) return;
+        const rect = canvas.getBoundingClientRect();
+        state.mouse.x = e.clientX - rect.left;
+        state.mouse.y = e.clientY - rect.top;
+        state.mouse.sx = state.mouse.x;
+        state.mouse.sy = state.mouse.y;
+        state.mouse.down = true;
+        state.mouse.drag = false;
+      });
+
+      canvas.addEventListener("mousemove", e => {
+        const rect = canvas.getBoundingClientRect();
+        state.mouse.x = e.clientX - rect.left;
+        state.mouse.y = e.clientY - rect.top;
+        if (state.mouse.down && Math.hypot(state.mouse.x - state.mouse.sx, state.mouse.y - state.mouse.sy) > 8) {
+          state.mouse.drag = true;
+        }
+      });
+
+      canvas.addEventListener("mouseup", e => {
+        if (!state.running) return;
+        if (e.button !== 0) return;
+        const rect = canvas.getBoundingClientRect();
+        state.mouse.x = e.clientX - rect.left;
+        state.mouse.y = e.clientY - rect.top;
+        const end = screenToWorld(state.mouse.x, state.mouse.y);
+        if (state.pendingBuild) {
+          placeBuilding(state.pendingBuild, end);
+        } else if (state.mouse.drag) {
+          const start = screenToWorld(state.mouse.sx, state.mouse.sy);
+          selectBox(start, end);
+        } else {
+          const clicked = entityAt(end, true);
+          if (clicked && clicked.team === TEAM_PLAYER) selectOnly(clicked);
+          else if (clicked && clicked.team === TEAM_ENEMY) {
+            const attackers = state.selected.filter(x => x.kind === "unit");
+            if (attackers.length) attackers.forEach(x => orderAttack(x, clicked));
+            else selectOnly(clicked);
+          } else {
+            clearSelection();
+            updateHud();
+          }
+        }
+        state.mouse.down = false;
+        state.mouse.drag = false;
+      });
+
+      canvas.addEventListener("contextmenu", e => {
+        e.preventDefault();
+        if (!state.running) return;
+        const rect = canvas.getBoundingClientRect();
+        state.mouse.x = e.clientX - rect.left;
+        state.mouse.y = e.clientY - rect.top;
+        issueRightClick(screenToWorld(state.mouse.x, state.mouse.y));
+      });
+
+      canvas.addEventListener("wheel", e => {
+        e.preventDefault();
+        const before = screenToWorld(e.clientX, e.clientY);
+        const delta = e.deltaY > 0 ? -0.08 : 0.08;
+        state.camera.z = clamp(state.camera.z + delta, 0.62, 1.45);
+        const after = screenToWorld(e.clientX, e.clientY);
+        state.camera.x += before.x - after.x;
+        state.camera.y += before.y - after.y;
+        clampCamera();
+      }, { passive: false });
+
+      window.addEventListener("keydown", e => {
+        state.keys[e.key] = true;
+        const key = e.key.toLowerCase();
+        if (key === "h") focusTownCenter();
+        if (key === "v") {
+          const tc = state.selected.find(x => x.kind === "building" && x.type === "townCenter") || playerBase();
+          train(tc, "villager");
+        }
+        if (key === "b") {
+          const hasVillager = state.selected.some(x => x.kind === "unit" && x.type === "villager");
+          if (hasVillager) setBuild("barracks");
+        }
+        if (key === "escape") {
+          state.pendingBuild = null;
+          toast("已取消。");
+        }
+        if (key === "s") {
+          state.selected.filter(x => x.kind === "unit").forEach(u => {
+            u.order = "idle";
+            u.target = null;
+            u.tx = u.x;
+            u.ty = u.y;
+          });
+        }
+      });
+
+      window.addEventListener("keyup", e => {
+        state.keys[e.key] = false;
+      });
+
+      startBtn.addEventListener("click", () => {
+        startScreen.classList.add("hidden");
+        startBtn.textContent = "开始游戏";
+        quickBtn.textContent = "快速上手";
+        resetGame();
+      });
+
+      quickBtn.addEventListener("click", () => {
+        if (!state.running) {
+          startScreen.classList.add("hidden");
+          resetGame();
+        }
+        focusTownCenter();
+        toast("选中村民后右键果树或树木采集；底部按钮可建造。");
+      });
+
+      window.addEventListener("resize", resize);
+      resize();
+      updateHud();
+      requestAnimationFrame(loop);
+      if (new URLSearchParams(window.location.search).get("autostart") === "1") {
+        startScreen.classList.add("hidden");
+        resetGame();
+      }
+    })();
+  </script>
+</body>
+</html>
